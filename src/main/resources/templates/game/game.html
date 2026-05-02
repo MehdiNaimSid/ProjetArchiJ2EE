@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Jeu — Memory Game</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<nav class="navbar">
+    <span class="nav-brand">🧠 Memory Game</span>
+    <div class="nav-links">
+        <span>Score : <strong th:text="${gameSession.score}">0</strong> pts</span>
+        <span>Manche : <strong
+            th:text="${gameSession.currentRound} + '/' + ${gameSession.maxRounds}">
+            1/5
+        </strong></span>
+        <a th:href="@{/dashboard}">Quitter</a>
+    </div>
+</nav>
+
+<main class="container">
+
+    <!-- ══════════════════════════════════════════
+         PHASE 1 : MÉMORISATION
+         Les images sont visibles pendant memoTime ms
+         ══════════════════════════════════════════ -->
+    <div id="memo-phase">
+        <div class="phase-header">
+            <h2>🔍 Mémorisez la grille !</h2>
+            <div class="timer-bar">
+                <div id="timer-fill" class="timer-fill"></div>
+            </div>
+            <p id="timer-text">Préparez-vous...</p>
+        </div>
+
+        <!--
+          GRILLE DE MÉMORISATION
+          th:style → génère le CSS grid dynamiquement selon gridSize
+          ex: grid-template-columns: repeat(4, 1fr)
+        -->
+        <div class="game-grid memo-grid"
+             th:style="'grid-template-columns: repeat(' + ${gridSize} + ', 1fr);'">
+            <!--
+              th:each → crée une case par image dans la liste grid
+              iterStat.index → donne l'indice (0, 1, 2...)
+            -->
+            <div th:each="img, iterStat : ${grid}"
+                 class="grid-cell memo-cell"
+                 th:data-index="${iterStat.index}">
+                <img class="card-face"
+                     th:src="@{/images/cards/{file}(file=${img})}"
+                     th:alt="${img}">
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         PHASE 2 : RÉPONSE DU JOUEUR
+         Cachée au départ, révélée après le timer
+         ══════════════════════════════════════════ -->
+    <div id="answer-phase" style="display: none;">
+        <div class="phase-header">
+            <h2>🎯 Replacez les images !</h2>
+            <p>Cliquez sur les images dans le bon ordre</p>
+        </div>
+
+        <!-- Palette d'images disponibles (mélangées) -->
+        <div id="image-palette" class="image-palette">
+            <!-- Remplie dynamiquement par JavaScript -->
+        </div>
+
+        <!--
+          GRILLE DE RÉPONSE (cases vides à remplir)
+        -->
+        <div class="game-grid answer-grid"
+             th:style="'grid-template-columns: repeat(' + ${gridSize} + ', 1fr);'">
+            <div th:each="img, iterStat : ${grid}"
+                 class="grid-cell answer-cell empty"
+                 th:data-index="${iterStat.index}"
+                 onclick="handleCellClick(this)">
+                <div class="card-slot"></div>
+            </div>
+        </div>
+
+        <!-- Formulaire de soumission (caché, rempli par JS) -->
+        <form id="answer-form" th:action="@{/game/{id}/answer(id=${gameSession.id})}"
+              method="post">
+            <!--
+              Ce champ caché contiendra la grille du joueur
+              sous format CSV : "🌟,🌙,..." (rempli par JS)
+            -->
+            <input type="hidden" id="player-grid" name="playerGrid" value="">
+            <input type="hidden" id="time-left" name="timeLeft" value="0">
+            <button type="submit" id="submit-btn" class="btn btn-primary"
+                    style="display:none">
+                ✅ Valider ma réponse
+            </button>
+        </form>
+    </div>
+
+</main>
+
+<!--
+  JAVASCRIPT DU JEU
+  Variables Thymeleaf → JavaScript : on utilise th:inline="javascript"
+  Cela permet de passer des données Java vers le JS côté client.
+-->
+<script th:inline="javascript">
+/*<![CDATA[*/
+
+// ── Variables injectées par Thymeleaf ──────────────────────
+const MEMO_TIME = /*[[${memoTime}]]*/ 5000;    // Durée mémorisation (ms)
+const GRID_SIZE = /*[[${gridSize}]]*/ 3;       // Taille de la grille
+const SOLUTION  = /*[[${grid}]]*/ [];           // La vraie grille (Array)
+
+// ── État du jeu côté client ────────────────────────────────
+let playerAnswers = [];       // Cases remplies par le joueur
+let availableImages = [...SOLUTION]; // Images disponibles à placer
+let selectedImage = null;     // Image actuellement sélectionnée
+let selectedPaletteIndex = null; // Index du bouton palette sélectionné
+let timeLeftMs = 0;           // Temps restant pour le bonus
+
+// ── PHASE 1 : Timer de mémorisation ───────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+    startMemoPhase();
+});
+
+function startMemoPhase() {
+    const timerFill = document.getElementById('timer-fill');
+    const timerText = document.getElementById('timer-text');
+    const startTime = Date.now();
+
+    // Animation de la barre de timer
+    timerFill.style.transition = `width ${MEMO_TIME}ms linear`;
+    timerFill.style.width = '0%';
+    // Forcer le reflow pour déclencher l'animation CSS
+    timerFill.getBoundingClientRect();
+    timerFill.style.width = '100%'; // Animation de droite à gauche via transform
+
+    // Compte à rebours
+    const interval = setInterval(() => {
+        const elapsed = Date.now() - startTime;
+        const remaining = Math.max(0, MEMO_TIME - elapsed);
+        timerText.textContent = `${(remaining / 1000).toFixed(1)}s`;
+
+        if (elapsed >= MEMO_TIME) {
+            clearInterval(interval);
+            switchToAnswerPhase();
+        }
+    }, 100);
+}
+
+// ── TRANSITION vers la phase réponse ──────────────────────
+function switchToAnswerPhase() {
+    document.getElementById('memo-phase').style.display = 'none';
+    document.getElementById('answer-phase').style.display = 'block';
+
+    // Mélanger les images pour la palette
+    const shuffled = [...SOLUTION].sort(() => Math.random() - 0.5);
+    buildImagePalette(shuffled);
+
+    // Démarrer le timer bonus
+    startAnswerTimer();
+}
+
+// ── Construire la palette d'images ────────────────────────
+function buildImagePalette(images) {
+    const palette = document.getElementById('image-palette');
+    palette.innerHTML = '';
+
+    images.forEach((img, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'palette-item';
+        const preview = document.createElement('img');
+        preview.className = 'palette-img';
+        preview.src = `/images/cards/${img}`;
+        preview.alt = img;
+        btn.appendChild(preview);
+        btn.dataset.image = img;
+        btn.dataset.paletteIndex = index;
+        btn.onclick = () => selectFromPalette(btn);
+        palette.appendChild(btn);
+    });
+}
+
+// ── Sélectionner une image dans la palette ─────────────────
+function selectFromPalette(btn) {
+    // Désélectionner le précédent
+    document.querySelectorAll('.palette-item.selected')
+            .forEach(b => b.classList.remove('selected'));
+
+    selectedImage = btn.dataset.image;
+    selectedPaletteIndex = btn.dataset.paletteIndex ?? null;
+    btn.classList.add('selected');
+    btn.dataset.paletteBtn = 'selected';
+}
+
+// ── Placer l'image dans une case de la grille ──────────────
+function handleCellClick(cell) {
+    const slot = cell.querySelector('.card-slot');
+    const oldImage = cell.dataset.image || '';
+    const oldPaletteIndex = cell.dataset.paletteIndex || '';
+
+    // Si rien n'est sélectionné : cliquer une case remplie => annuler (retirer l'image)
+    if (!selectedImage) {
+        if (oldImage && cell.classList.contains('filled')) {
+            // Réactiver UNIQUEMENT le bouton palette réellement utilisé
+            const btn = oldPaletteIndex
+                ? document.querySelector(`.palette-item[data-palette-index="${oldPaletteIndex}"]`)
+                : null;
+            if (btn) {
+                btn.dataset.used = 'false';
+                btn.disabled = false;
+                btn.style.opacity = '1';
+                btn.classList.remove('selected');
+            }
+
+            // Vider la case
+            slot.innerHTML = '';
+            cell.dataset.image = '';
+            cell.dataset.paletteIndex = '';
+            cell.classList.remove('filled');
+            cell.classList.add('empty');
+
+            document.getElementById('submit-btn').style.display = 'none';
+        }
+        return;
+    }
+
+    // Remettre l'ancienne image dans la palette si la case était remplie
+    if (oldImage && cell.classList.contains('filled')) {
+        // Remettre disponible dans palette (re-activer)
+        const oldBtn = oldPaletteIndex
+            ? document.querySelector(`.palette-item[data-palette-index="${oldPaletteIndex}"]`)
+            : null;
+        if (oldBtn && oldBtn.dataset.used === 'true') {
+            oldBtn.dataset.used = 'false';
+            oldBtn.disabled = false;
+            oldBtn.style.opacity = '1';
+        }
+    }
+
+    // Placer la nouvelle image
+    slot.innerHTML = '';
+    const placed = document.createElement('img');
+    placed.className = 'card-face';
+    placed.src = `/images/cards/${selectedImage}`;
+    placed.alt = selectedImage;
+    slot.appendChild(placed);
+    cell.dataset.image = selectedImage;
+    cell.dataset.paletteIndex = selectedPaletteIndex ?? '';
+    cell.classList.remove('empty');
+    cell.classList.add('filled');
+
+    // Marquer l'image palette comme utilisée
+    const usedBtn = (selectedPaletteIndex != null)
+        ? document.querySelector(`.palette-item[data-palette-index="${selectedPaletteIndex}"]`)
+        : document.querySelector(`.palette-item[data-image="${selectedImage}"].selected`);
+    if (usedBtn) {
+        usedBtn.dataset.used = 'true';
+        usedBtn.disabled = true;
+        usedBtn.style.opacity = '0.3';
+        usedBtn.classList.remove('selected');
+    }
+
+    selectedImage = null;
+    selectedPaletteIndex = null;
+
+    // Vérifier si toutes les cases sont remplies
+    checkIfComplete();
+}
+
+// ── Vérifier si la grille est complète ────────────────────
+function checkIfComplete() {
+    const emptyCells = document.querySelectorAll('.answer-cell.empty');
+    if (emptyCells.length === 0) {
+        document.getElementById('submit-btn').style.display = 'block';
+        buildPlayerGridInput();
+    }
+}
+
+// ── Construire le champ hidden avec la réponse ─────────────
+function buildPlayerGridInput() {
+    const cells = document.querySelectorAll('.answer-cell');
+    const answers = [];
+    cells.forEach(cell => {
+        answers.push(cell.dataset.image || '?');
+    });
+    document.getElementById('player-grid').value = answers.join(',');
+    document.getElementById('time-left').value = timeLeftMs;
+}
+
+// ── Timer bonus pour la phase de réponse ──────────────────
+function startAnswerTimer() {
+    const startTime = Date.now();
+    const MAX_TIME = 30000; // 30 secondes pour répondre
+
+    const interval = setInterval(() => {
+        const elapsed = Date.now() - startTime;
+        timeLeftMs = Math.max(0, MAX_TIME - elapsed);
+
+        if (timeLeftMs <= 0) {
+            clearInterval(interval);
+            // Auto-soumission si temps écoulé
+            buildPlayerGridInput();
+            document.getElementById('answer-form').submit();
+        }
+    }, 500);
+}
+
+/*]]>*/
+</script>
+
+</body>
+</html>

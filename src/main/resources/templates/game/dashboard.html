@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Menu — Memory Game</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<nav class="navbar">
+    <span class="nav-brand">🧠 Memory Game</span>
+    <div class="nav-links">
+        <a th:href="@{/scores}">🏆 Scores</a>
+        <a th:href="@{/logout}">Déconnexion</a>
+    </div>
+</nav>
+
+<main class="container">
+
+    <!-- Accueil personnalisé -->
+    <div class="welcome-card">
+        <h1>Bonjour, <span th:text="${player != null ? player.username : 'Joueur'}">Joueur</span> ! 👋</h1>
+        <p>Score total : <strong th:text="${player != null ? player.totalScore : 0}">0</strong> pts</p>
+    </div>
+
+    <!-- Choix du niveau -->
+    <section class="level-selection">
+        <h2>🎮 Nouvelle Partie</h2>
+        <p>Choisissez un niveau de difficulté :</p>
+
+        <div class="level-cards">
+
+            <!-- Niveau Facile -->
+            <div class="level-card easy">
+                <div class="level-icon">🟢</div>
+                <h3>Facile</h3>
+                <ul>
+                    <li>Grille 3×3</li>
+                    <li>5 secondes de mémorisation</li>
+                    <li>5 manches</li>
+                </ul>
+                <!-- th:action → POST vers /game/new avec level=EASY -->
+                <form th:action="@{/game/new}" method="post">
+                    <input type="hidden" name="level" value="EASY">
+                    <button type="submit" class="btn btn-easy">Jouer</button>
+                </form>
+            </div>
+
+            <!-- Niveau Moyen -->
+            <div class="level-card medium">
+                <div class="level-icon">🟡</div>
+                <h3>Moyen</h3>
+                <ul>
+                    <li>Grille 4×4</li>
+                    <li>4 secondes de mémorisation</li>
+                    <li>5 manches</li>
+                </ul>
+                <form th:action="@{/game/new}" method="post">
+                    <input type="hidden" name="level" value="MEDIUM">
+                    <button type="submit" class="btn btn-medium">Jouer</button>
+                </form>
+            </div>
+
+            <!-- Niveau Difficile -->
+            <div class="level-card hard">
+                <div class="level-icon">🔴</div>
+                <h3>Difficile</h3>
+                <ul>
+                    <li>Grille 5×5</li>
+                    <li>3 secondes de mémorisation</li>
+                    <li>5 manches</li>
+                </ul>
+                <form th:action="@{/game/new}" method="post">
+                    <input type="hidden" name="level" value="HARD">
+                    <button type="submit" class="btn btn-hard">Jouer</button>
+                </form>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Parties sauvegardées (reprendre) -->
+    <section class="saved-games" th:if="${savedGames != null and !savedGames.isEmpty()}">
+        <h2>💾 Reprendre une partie</h2>
+        <table class="score-table">
+            <thead>
+                <tr>
+                    <th>Niveau</th>
+                    <th>Manche</th>
+                    <th>Score actuel</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!--
+                  th:each → boucle sur la liste savedGames
+                  Chaque 'session' est un objet GameSession
+                -->
+                <tr th:each="game : ${savedGames}">
+                    <td th:text="${game.level}">EASY</td>
+                    <td th:text="${game.currentRound} + '/' + ${game.maxRounds}">1/5</td>
+                    <td th:text="${game.score} + ' pts'">0 pts</td>
+                    <td>
+                        <!--
+                          th:href avec variable : génère /game/42/resume
+                          ${session.id} récupère l'id de la session
+                        -->
+                        <a th:href="@{/game/{id}/resume(id=${game.id})}"
+                           class="btn btn-secondary">Reprendre</a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Résultat — Memory Game</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<main class="container result-page">
+
+    <div class="result-card">
+
+        <!-- Titre selon la performance -->
+        <div class="result-header"
+             th:classappend="${correct == total} ? ' perfect' : ''">
+            <h1 th:if="${correct == total}">🏆 Parfait !</h1>
+            <h1 th:if="${correct > total / 2} and ${correct != total}">👍 Bien joué !</h1>
+            <h1 th:if="${correct <= total / 2}">💪 Continue d'essayer !</h1>
+        </div>
+
+        <!-- Statistiques de la manche -->
+        <div class="result-stats">
+            <div class="stat-item">
+                <span class="stat-value"
+                      th:text="${correct} + '/' + ${total}">7/9</span>
+                <span class="stat-label">Cases correctes</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" th:text="${roundScore}">180</span>
+                <span class="stat-label">Points cette manche</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" th:text="${gameSession.score}">540</span>
+                <span class="stat-label">Score total</span>
+            </div>
+        </div>
+
+        <!-- Comparaison solution / réponse -->
+        <div class="grid-comparison">
+            <div class="comparison-col">
+                <h3>✅ Solution</h3>
+                <div class="mini-grid"
+                     th:style="'grid-template-columns: repeat(' + ${gameSession.gridSize} + ', max-content); justify-content: center;'">
+                    <div th:each="img : ${solution}" class="mini-cell">
+                        <img class="mini-img"
+                             th:src="@{/images/cards/{file}(file=${img})}"
+                             th:alt="${img}">
+                    </div>
+                </div>
+            </div>
+            <div class="comparison-col">
+                <h3>🙋 Ta réponse</h3>
+                <div class="mini-grid"
+                     th:style="'grid-template-columns: repeat(' + ${gameSession.gridSize} + ', max-content); justify-content: center;'">
+                    <!--
+                      On compare chaque case pour colorier en vert/rouge
+                      iterStat.index → indice de la boucle
+                    -->
+                    <div th:each="img, iterStat : ${playerAnswer}"
+                         class="mini-cell"
+                         th:classappend="${img == solution[iterStat.index]} ? ' correct' : ' wrong'">
+                        <img th:if="${img != '?'}" class="mini-img"
+                             th:src="@{/images/cards/{file}(file=${img})}"
+                             th:alt="${img}">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Boutons : suite ou fin -->
+        <div class="result-actions">
+
+            <!-- Partie en cours : manche suivante -->
+            <div th:if="${gameSession.status == 'IN_PROGRESS'}">
+                <p>Manche <strong th:text="${gameSession.currentRound}">2</strong>
+                   / <span th:text="${gameSession.maxRounds}">5</span></p>
+                <a th:href="@{/game/{id}(id=${gameSession.id})}"
+                   class="btn btn-primary">
+                    ▶️ Manche suivante
+                </a>
+            </div>
+
+            <!-- Partie terminée -->
+            <div th:if="${gameSession.status == 'FINISHED'}">
+                <div class="game-over">
+                    <h2>🎉 Partie terminée !</h2>
+                    <p>Score final : <strong th:text="${gameSession.score}">0</strong> pts</p>
+                </div>
+                <a th:href="@{/dashboard}" class="btn btn-primary">🏠 Menu principal</a>
+                <a th:href="@{/scores}" class="btn btn-secondary">🏆 Voir le classement</a>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

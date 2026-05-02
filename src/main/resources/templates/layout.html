@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🧠 Memory Game</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<!-- BARRE DE NAVIGATION -->
+<nav class="navbar">
+    <div class="nav-brand">🧠 Memory Game</div>
+    <div class="nav-links">
+        <!-- th:if → affiche seulement si le joueur est en session -->
+        <a th:href="@{/dashboard}">Accueil</a>
+        <a th:href="@{/scores}">🏆 Scores</a>
+        <a th:href="@{/logout}">Déconnexion</a>
+    </div>
+</nav>
+
+<!-- CONTENU DE LA PAGE (injecté par les autres templates) -->
+<main class="container">
+    <!-- Ici on insère le contenu spécifique -->
+</main>
+
+</body>
+</html>

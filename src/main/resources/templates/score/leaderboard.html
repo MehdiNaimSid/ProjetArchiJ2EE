@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Classement — Memory Game</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<nav class="navbar">
+    <span class="nav-brand">🧠 Memory Game</span>
+    <div class="nav-links">
+        <a th:href="@{/dashboard}">🏠 Accueil</a>
+    </div>
+</nav>
+
+<main class="container">
+    <h1>🏆 Classement Général</h1>
+
+    <table class="score-table">
+        <thead>
+            <tr>
+                <th>Rang</th>
+                <th>Joueur</th>
+                <th>Score total</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="p, iterStat : ${leaderboard}"
+                th:classappend="${p.username == player.username} ? ' current-player' : ''">
+                <td>
+                    <!-- Médailles pour le podium -->
+                    <span th:if="${iterStat.index == 0}">🥇</span>
+                    <span th:if="${iterStat.index == 1}">🥈</span>
+                    <span th:if="${iterStat.index == 2}">🥉</span>
+                    <span th:if="${iterStat.index >= 3}"
+                          th:text="${iterStat.index + 1}">4</span>
+                </td>
+                <td th:text="${p.username}">Joueur</td>
+                <td th:text="${p.totalScore} + ' pts'">0 pts</td>
+            </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>
